@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tic-Tac-Toe</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #f4f4f4, #dfe9f3);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 420px;
+      background: white;
+      padding: 24px;
+      border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+      text-align: center;
+    }
+
+    h1 {
+      margin-top: 0;
+      margin-bottom: 16px;
+      font-size: 2rem;
+    }
+
+    .mode-select,
+    .controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 1rem;
+      cursor: pointer;
+      background: #222;
+      color: white;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      opacity: 0.92;
+    }
+
+    button.active {
+      background: #0b6efd;
+    }
+
+    .status {
+      font-size: 1.1rem;
+      margin-bottom: 18px;
+      min-height: 28px;
+      font-weight: bold;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      grid-template-rows: repeat(3, 100px);
+      gap: 8px;
+      justify-content: center;
+      margin: 0 auto 18px;
+    }
+
+    .cell {
+      background: #f8f9fa;
+      border: 2px solid #d0d7de;
+      border-radius: 12px;
+      font-size: 3rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.2s ease, transform 0.1s ease;
+    }
+
+    .cell:hover {
+      background: #eef3f8;
+      transform: scale(1.02);
+    }
+
+    .cell.disabled {
+      cursor: default;
+    }
+
+    .x {
+      color: #d62828;
+    }
+
+    .o {
+      color: #1565c0;
+    }
+
+    .winning {
+      background: #dff6dd;
+      border-color: #63b365;
+    }
+
+    .small-note {
+      color: #555;
+      font-size: 0.95rem;
+      margin-top: 4px;
+    }
+
+    @media (max-width: 480px) {
+      .board {
+        grid-template-columns: repeat(3, 82px);
+        grid-template-rows: repeat(3, 82px);
+      }
+
+      .cell {
+        font-size: 2.4rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Tic-Tac-Toe</h1>
+
+    <div class="mode-select">
+      <button id="friendBtn" class="active">Play with Friend</button>
+      <button id="computerBtn">Play with Computer</button>
+    </div>
+
+    <div class="status" id="status">X's turn</div>
+
+    <div class="board" id="board"></div>
+
+    <div class="controls">
+      <button id="restartBtn">Restart Game</button>
+    </div>
+
+    
+  </div>
+
+  <script>
+    const boardElement = document.getElementById("board");
+    const statusElement = document.getElementById("status");
+    const restartBtn = document.getElementById("restartBtn");
+    const friendBtn = document.getElementById("friendBtn");
+    const computerBtn = document.getElementById("computerBtn");
+
+    let board = Array(9).fill("");
+    let currentPlayer = "X";
+    let gameActive = true;
+    let vsComputer = false;
+    let computerPlayer = "O";
+    let humanPlayer = "X";
+
+    const winningCombos = [
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8],
+      [0, 3, 6],
+      [1, 4, 7],
+      [2, 5, 8],
+      [0, 4, 8],
+      [2, 4, 6]
+    ];
+
+    function createBoard() {
+      boardElement.innerHTML = "";
+      board.forEach((cell, index) => {
+        const cellElement = document.createElement("div");
+        cellElement.classList.add("cell");
+        if (cell) {
+          cellElement.classList.add(cell.toLowerCase());
+          cellElement.textContent = cell;
+        }
+        cellElement.dataset.index = index;
+        cellElement.addEventListener("click", handleCellClick);
+        boardElement.appendChild(cellElement);
+      });
+    }
+
+    function handleCellClick(e) {
+      const index = Number(e.target.dataset.index);
+
+      if (!gameActive || board[index] !== "") {
+        return;
+      }
+
+      if (vsComputer && currentPlayer === computerPlayer) {
+        return;
+      }
+
+      makeMove(index, currentPlayer);
+
+      if (vsComputer && gameActive && currentPlayer === computerPlayer) {
+        setTimeout(() => {
+          const move = getHumanLikeComputerMove();
+          if (move !== null) {
+            makeMove(move, computerPlayer);
+          }
+        }, randomDelay(350, 900));
+      }
+    }
+
+    function makeMove(index, player) {
+      board[index] = player;
+      updateBoard();
+
+      const result = checkWinner();
+      if (result.winner) {
+        gameActive = false;
+        highlightWinningCells(result.combo);
+        statusElement.textContent = `${player} wins!`;
+        return;
+      }
+
+      if (!board.includes("")) {
+        gameActive = false;
+        statusElement.textContent = "It's a draw!";
+        return;
+      }
+
+      currentPlayer = currentPlayer === "X" ? "O" : "X";
+      statusElement.textContent = `${currentPlayer}'s turn`;
+    }
+
+    function updateBoard() {
+      const cells = document.querySelectorAll(".cell");
+      cells.forEach((cell, index) => {
+        cell.textContent = board[index];
+        cell.classList.remove("x", "o");
+        if (board[index]) {
+          cell.classList.add(board[index].toLowerCase());
+        }
+      });
+    }
+
+    function checkWinner(testBoard = board) {
+      for (const combo of winningCombos) {
+        const [a, b, c] = combo;
+        if (
+          testBoard[a] &&
+          testBoard[a] === testBoard[b] &&
+          testBoard[a] === testBoard[c]
+        ) {
+          return { winner: testBoard[a], combo };
+        }
+      }
+      return { winner: null, combo: null };
+    }
+
+    function highlightWinningCells(combo) {
+      if (!combo) return;
+      const cells = document.querySelectorAll(".cell");
+      combo.forEach(index => {
+        cells[index].classList.add("winning");
+      });
+    }
+
+    function restartGame() {
+      board = Array(9).fill("");
+      currentPlayer = "X";
+      gameActive = true;
+      statusElement.textContent = "X's turn";
+      createBoard();
+
+      if (vsComputer && currentPlayer === computerPlayer) {
+        setTimeout(() => {
+          const move = getHumanLikeComputerMove();
+          if (move !== null) {
+            makeMove(move, computerPlayer);
+          }
+        }, randomDelay(350, 900));
+      }
+    }
+
+    function setMode(computerMode) {
+      vsComputer = computerMode;
+      friendBtn.classList.toggle("active", !computerMode);
+      computerBtn.classList.toggle("active", computerMode);
+      restartGame();
+    }
+
+    function getAvailableMoves(testBoard = board) {
+      return testBoard
+        .map((value, index) => (value === "" ? index : null))
+        .filter(index => index !== null);
+    }
+
+    function findWinningMove(player, testBoard = board) {
+      const moves = getAvailableMoves(testBoard);
+      for (const move of moves) {
+        const tempBoard = [...testBoard];
+        tempBoard[move] = player;
+        if (checkWinner(tempBoard).winner === player) {
+          return move;
+        }
+      }
+      return null;
+    }
+
+    function randomDelay(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function randomChoice(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function getHumanLikeComputerMove() {
+      const available = getAvailableMoves();
+      if (available.length === 0) return null;
+
+      const corners = [0, 2, 6, 8].filter(i => board[i] === "");
+      const sides = [1, 3, 5, 7].filter(i => board[i] === "");
+      const center = board[4] === "" ? 4 : null;
+
+      const winMove = findWinningMove(computerPlayer);
+      if (winMove !== null) return winMove;
+
+      const blockMove = findWinningMove(humanPlayer);
+      if (blockMove !== null && Math.random() < 0.92) return blockMove;
+
+      if (center !== null && Math.random() < 0.7) return center;
+
+      if (corners.length > 0 && Math.random() < 0.75) {
+        return randomChoice(corners);
+      }
+
+      if (sides.length > 0 && Math.random() < 0.55) {
+        return randomChoice(sides);
+      }
+
+      const smartMoves = [];
+
+      for (const move of available) {
+        const tempBoard = [...board];
+        tempBoard[move] = computerPlayer;
+
+        let futureWinningChances = 0;
+        for (const nextMove of getAvailableMoves(tempBoard)) {
+          const secondBoard = [...tempBoard];
+          secondBoard[nextMove] = computerPlayer;
+          if (checkWinner(secondBoard).winner === computerPlayer) {
+            futureWinningChances++;
+          }
+        }
+
+        if (futureWinningChances > 0) {
+          smartMoves.push(move);
+        }
+      }
+
+      if (smartMoves.length > 0 && Math.random() < 0.65) {
+        return randomChoice(smartMoves);
+      }
+
+      return randomChoice(available);
+    }
+
+    restartBtn.addEventListener("click", restartGame);
+    friendBtn.addEventListener("click", () => setMode(false));
+    computerBtn.addEventListener("click", () => setMode(true));
+
+    createBoard();
+  </script>
+</body>
+</html>
